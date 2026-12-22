@@ -23,3 +23,17 @@ spring:
     multipart:
       max-file-size: 2MB
       max-request-size: 2MB
+
+jwt:
+  secret: ${JWT_SECRET}
+  expiration-ms: ${JWT_EXPIRATION_MS:3600000}
+
+bootstrap:
+  seed:
+    enabled: ${BOOTSTRAP_SEED_ENABLED:false}
+    admin:
+      email: ${BOOTSTRAP_ADMIN_EMAIL:}
+      password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+    recruiter:
+      email: ${BOOTSTRAP_RECRUITER_EMAIL:}
+      password: ${BOOTSTRAP_RECRUITER_PASSWORD:}
