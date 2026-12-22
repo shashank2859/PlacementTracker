@@ -67,4 +67,12 @@ public class User {
     public Instant getCreatedAt() {
         return createdAt;
     }
+
+    public void setEnabled(boolean enabled) {
+        this.enabled = enabled;
+    }
+
+    public void setRole(UserRole role) {
+        this.role = role;
+    }
 }
