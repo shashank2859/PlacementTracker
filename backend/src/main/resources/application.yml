@@ -28,6 +28,9 @@ jwt:
   secret: ${JWT_SECRET}
   expiration-ms: ${JWT_EXPIRATION_MS:3600000}
 
+upload:
+  dir: ${UPLOAD_DIR:${java.io.tmpdir}/placetrack-uploads}
+
 bootstrap:
   seed:
     enabled: ${BOOTSTRAP_SEED_ENABLED:false}
