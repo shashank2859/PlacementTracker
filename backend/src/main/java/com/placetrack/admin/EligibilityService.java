@@ -19,15 +19,19 @@ public class EligibilityService {
                 drive.getAllowedBranches().contains(student.getBranch());
         boolean backlogEligible =
                 student.getBacklogs() <= drive.getMaximumBacklogs();
-        boolean deadlineEligible =
-                drive.getDeadline().isAfter(now) && drive.isActive()
-                        && drive.getStatus() == DriveStatus.OPEN;
+        boolean deadlineEligible = drive.getDeadline().isAfter(now);
+        boolean companyActive = drive.getCompany().isActive();
+        boolean driveActive = drive.isActive();
+        boolean driveOpen = drive.getStatus() == DriveStatus.OPEN;
 
         return EligibilityResult.from(
                 cgpaEligible,
                 branchEligible,
                 backlogEligible,
-                deadlineEligible
+                deadlineEligible,
+                companyActive,
+                driveActive,
+                driveOpen
         );
     }
 

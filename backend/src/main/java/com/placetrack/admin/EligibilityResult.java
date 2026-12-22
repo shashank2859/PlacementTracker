@@ -5,21 +5,36 @@ public record EligibilityResult(
         boolean cgpaEligible,
         boolean branchEligible,
         boolean backlogEligible,
-        boolean deadlineEligible
+        boolean deadlineEligible,
+        boolean companyActive,
+        boolean driveActive,
+        boolean driveOpen
 ) {
 
     public static EligibilityResult from(
             boolean cgpaEligible,
             boolean branchEligible,
             boolean backlogEligible,
-            boolean deadlineEligible
+            boolean deadlineEligible,
+            boolean companyActive,
+            boolean driveActive,
+            boolean driveOpen
     ) {
         return new EligibilityResult(
-                cgpaEligible && branchEligible && backlogEligible && deadlineEligible,
+                cgpaEligible
+                        && branchEligible
+                        && backlogEligible
+                        && deadlineEligible
+                        && companyActive
+                        && driveActive
+                        && driveOpen,
                 cgpaEligible,
                 branchEligible,
                 backlogEligible,
-                deadlineEligible
+                deadlineEligible,
+                companyActive,
+                driveActive,
+                driveOpen
         );
     }
 }
