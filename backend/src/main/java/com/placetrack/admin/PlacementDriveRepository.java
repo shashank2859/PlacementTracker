@@ -6,6 +6,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 public interface PlacementDriveRepository extends JpaRepository<PlacementDrive, Long> {
 
@@ -22,5 +23,27 @@ public interface PlacementDriveRepository extends JpaRepository<PlacementDrive, 
             """)
     List<PlacementDrive> findAvailable(
             @Param("now") Instant now
+    );
+
+    @Query("""
+            SELECT DISTINCT drive FROM PlacementDrive drive
+            JOIN FETCH drive.company company
+            LEFT JOIN FETCH drive.allowedBranches
+            WHERE company.id = :companyId
+            ORDER BY drive.deadline, drive.id
+            """)
+    List<PlacementDrive> findByCompanyId(
+            @Param("companyId") Long companyId
+    );
+
+    @Query("""
+            SELECT drive FROM PlacementDrive drive
+            JOIN FETCH drive.company company
+            WHERE drive.id = :driveId
+              AND company.id = :companyId
+            """)
+    Optional<PlacementDrive> findByIdAndCompanyId(
+            @Param("driveId") Long driveId,
+            @Param("companyId") Long companyId
     );
 }
