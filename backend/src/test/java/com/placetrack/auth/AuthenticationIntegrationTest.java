@@ -20,7 +20,9 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -221,6 +223,59 @@ class AuthenticationIntegrationTest {
     void missingBearerTokenReturnsUnauthorized() throws Exception {
         mockMvc.perform(get("/api/v1/auth/me"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void allowedOriginReceivesCorsHeaders() throws Exception {
+        mockMvc.perform(get("/api/v1/health")
+                        .header("Origin", "http://localhost:5173"))
+                .andExpect(status().isOk())
+                .andExpect(header().string(
+                        "Access-Control-Allow-Origin",
+                        "http://localhost:5173"
+                ))
+                .andExpect(header().string(
+                        "Access-Control-Expose-Headers",
+                        "Content-Disposition"
+                ))
+                .andExpect(header().doesNotExist(
+                        "Access-Control-Allow-Credentials"
+                ));
+    }
+
+    @Test
+    void rejectedOriginIsForbidden() throws Exception {
+        mockMvc.perform(get("/api/v1/health")
+                        .header("Origin", "http://localhost:5174"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void allowedOriginPreflightReturnsCorsConfiguration() throws Exception {
+        mockMvc.perform(options("/api/v1/auth/login")
+                        .header("Origin", "http://localhost:5173")
+                        .header("Access-Control-Request-Method", "POST")
+                        .header(
+                                "Access-Control-Request-Headers",
+                                "Authorization, Content-Type, Accept"
+                        ))
+                .andExpect(status().isOk())
+                .andExpect(header().string(
+                        "Access-Control-Allow-Origin",
+                        "http://localhost:5173"
+                ))
+                .andExpect(header().string(
+                        "Access-Control-Allow-Methods",
+                        "GET,POST,PUT,DELETE,OPTIONS"
+                ))
+                .andExpect(header().string(
+                        "Access-Control-Allow-Headers",
+                        "Authorization, Content-Type, Accept"
+                ))
+                .andExpect(header().string(
+                        "Access-Control-Max-Age",
+                        "3600"
+                ));
     }
 
     @Test
