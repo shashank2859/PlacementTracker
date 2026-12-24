@@ -1,5 +1,6 @@
 package com.placetrack.auth;
 
+import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -51,6 +52,7 @@ public class SecurityConfig {
                             );
                         }))
                 .authorizeHttpRequests(authorize -> authorize
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/api/v1/health").permitAll()
                         .requestMatchers(
                                 "/api/v1/auth/register",

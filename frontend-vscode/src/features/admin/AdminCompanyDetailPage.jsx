@@ -1,4 +1,4 @@
-import { ArrowLeft, Building2, Save } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, Building2, Save, UsersRound } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAsyncData } from '../../app/useAsyncData.js'
@@ -9,7 +9,9 @@ import { PageHeader } from '../../components/layout/PageHeader.jsx'
 import {
   createAdminCompany,
   deactivateAdminCompany,
+  getAdminDrives,
   getAdminCompany,
+  getAdminRecruiters,
   updateAdminCompany,
 } from './adminApi.js'
 import { CompanyStatus } from './AdminCompaniesPage.jsx'
@@ -70,6 +72,37 @@ function CompanyEditor({ company }) {
   const [deactivating, setDeactivating] = useState(false)
   const [confirmDeactivate, setConfirmDeactivate] = useState(false)
   const [currentCompany, setCurrentCompany] = useState(company)
+  const companyId = currentCompany?.id
+  const loadCompanyRecruiters = useCallback(
+    () => (
+      isNew
+        ? Promise.resolve([])
+        : getAdminRecruiters().then((recruiters) =>
+          recruiters.filter((recruiter) => recruiter.companyId === companyId))
+    ),
+    [companyId, isNew],
+  )
+  const {
+    data: companyRecruiters,
+    error: recruitersError,
+    isLoading: recruitersLoading,
+    retry: retryRecruiters,
+  } = useAsyncData(loadCompanyRecruiters)
+  const loadCompanyDrives = useCallback(
+    () => (
+      isNew
+        ? Promise.resolve([])
+        : getAdminDrives().then((drives) =>
+          drives.filter((drive) => drive.companyId === companyId))
+    ),
+    [companyId, isNew],
+  )
+  const {
+    data: companyDrives,
+    error: drivesError,
+    isLoading: drivesLoading,
+    retry: retryDrives,
+  } = useAsyncData(loadCompanyDrives)
 
   const updateField = (field) => (event) => {
     setValues((current) => ({ ...current, [field]: event.target.value }))
@@ -219,6 +252,75 @@ function CompanyEditor({ company }) {
           </div>
         </form>
       </section>
+
+      {!isNew ? (
+        <div className="mt-5 grid gap-5 lg:grid-cols-2">
+          <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
+            <div className="flex items-center gap-2">
+              <UsersRound className="size-4 text-slate-500" aria-hidden="true" />
+              <h2 className="text-sm font-semibold text-slate-900">Assigned recruiters</h2>
+            </div>
+            {recruitersError ? (
+              <div className="mt-4">
+                <ErrorState message={recruitersError} onRetry={retryRecruiters} />
+              </div>
+            ) : recruitersLoading ? (
+              <p className="mt-4 text-sm text-slate-500">Loading assigned recruiters…</p>
+            ) : companyRecruiters?.length ? (
+              <ul className="mt-4 divide-y divide-slate-100">
+                {companyRecruiters.map((recruiter) => (
+                  <li key={recruiter.id} className="flex items-center justify-between gap-3 py-3 first:pt-0">
+                    <div className="min-w-0">
+                      <Link
+                        to={`/admin/recruiters/${recruiter.id}`}
+                        className="break-all font-semibold text-blue-700 hover:text-blue-900"
+                      >
+                        {recruiter.email}
+                      </Link>
+                      <p className="mt-1 text-xs text-slate-500">
+                        {recruiter.enabled ? 'Enabled' : 'Disabled'}
+                      </p>
+                    </div>
+                    <ArrowUpRight className="size-4 shrink-0 text-slate-400" aria-hidden="true" />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-4 text-sm text-slate-600">No recruiter accounts are assigned to this company.</p>
+            )}
+          </section>
+
+          <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
+            <div className="flex items-center gap-2">
+              <Building2 className="size-4 text-slate-500" aria-hidden="true" />
+              <h2 className="text-sm font-semibold text-slate-900">Placement drives</h2>
+            </div>
+            {drivesError ? (
+              <div className="mt-4">
+                <ErrorState message={drivesError} onRetry={retryDrives} />
+              </div>
+            ) : drivesLoading ? (
+              <p className="mt-4 text-sm text-slate-500">Loading company drives…</p>
+            ) : companyDrives?.length ? (
+              <ul className="mt-4 divide-y divide-slate-100">
+                {companyDrives.map((drive) => (
+                  <li key={drive.id} className="flex flex-col gap-1 py-3 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
+                    <Link
+                      to={`/admin/drives/${drive.id}`}
+                      className="font-semibold text-blue-700 hover:text-blue-900"
+                    >
+                      {drive.title} · {drive.role}
+                    </Link>
+                    <span className="text-xs text-slate-500">{drive.status}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-4 text-sm text-slate-600">No placement drives are listed for this company.</p>
+            )}
+          </section>
+        </div>
+      ) : null}
 
       {confirmDeactivate ? (
         <ConfirmDialog

@@ -1,4 +1,4 @@
-import { ArrowLeft, Save, UserRoundPlus } from 'lucide-react'
+import { ArrowLeft, BriefcaseBusiness, Building2, Save, UserRoundPlus } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAsyncData } from '../../app/useAsyncData.js'
@@ -11,6 +11,7 @@ import {
   getAdminCompanies,
   getAdminRecruiter,
   createAdminRecruiter,
+  getAdminDrives,
   updateAdminRecruiter,
 } from './adminApi.js'
 import { RecruiterStatus } from './AdminRecruitersPage.jsx'
@@ -59,6 +60,25 @@ function RecruiterEditor({ recruiter }) {
   const [deactivating, setDeactivating] = useState(false)
   const [confirmDeactivate, setConfirmDeactivate] = useState(false)
   const [currentRecruiter, setCurrentRecruiter] = useState(recruiter)
+  const recruiterCompanyId = currentRecruiter?.companyId
+  const loadCompanyDrives = useCallback(
+    () => (
+      isNew
+        ? Promise.resolve([])
+        : getAdminDrives().then((drives) =>
+          drives.filter((drive) => drive.companyId === recruiterCompanyId))
+    ),
+    [isNew, recruiterCompanyId],
+  )
+  const {
+    data: companyDrives,
+    error: companyDrivesError,
+    isLoading: companyDrivesLoading,
+    retry: retryCompanyDrives,
+  } = useAsyncData(loadCompanyDrives)
+  const assignedCompany = companies.find(
+    (company) => company.id === recruiterCompanyId,
+  )
 
   const handleSubmit = async (event) => {
     event.preventDefault()
@@ -255,6 +275,65 @@ function RecruiterEditor({ recruiter }) {
         </form>
       </section>
 
+      {!isNew ? (
+        <div className="mt-5 grid gap-5 lg:grid-cols-2">
+          <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
+            <div className="flex items-center gap-2">
+              <Building2 className="size-4 text-slate-500" aria-hidden="true" />
+              <h2 className="text-sm font-semibold text-slate-900">Assigned company</h2>
+            </div>
+            {companiesLoading ? (
+              <p className="mt-4 text-sm text-slate-500">Loading company details…</p>
+            ) : assignedCompany ? (
+              <dl className="mt-4 space-y-3 text-sm">
+                <DetailRow label="Name" value={assignedCompany.name} />
+                <DetailRow label="Website" value={assignedCompany.website || 'Not provided'} />
+                <DetailRow label="Description" value={assignedCompany.description || 'Not provided'} />
+                <DetailRow label="Status" value={assignedCompany.active ? 'Active' : 'Inactive'} />
+              </dl>
+            ) : (
+              <p className="mt-4 text-sm text-slate-600">
+                Company details are unavailable from the current company response.
+              </p>
+            )}
+          </section>
+
+          <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
+            <div className="flex items-center gap-2">
+              <BriefcaseBusiness className="size-4 text-slate-500" aria-hidden="true" />
+              <h2 className="text-sm font-semibold text-slate-900">Placement drives for this company</h2>
+            </div>
+            {companyDrivesError ? (
+              <div className="mt-4">
+                <ErrorState message={companyDrivesError} onRetry={retryCompanyDrives} />
+              </div>
+            ) : companyDrivesLoading ? (
+              <p className="mt-4 text-sm text-slate-500">Loading company drives…</p>
+            ) : companyDrives?.length ? (
+              <ul className="mt-4 divide-y divide-slate-100">
+                {companyDrives.map((drive) => (
+                  <li key={drive.id} className="flex flex-col gap-1 py-3 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
+                    <Link
+                      to={`/admin/drives/${drive.id}`}
+                      className="font-semibold text-blue-700 hover:text-blue-900"
+                    >
+                      {drive.title} · {drive.role}
+                    </Link>
+                    <span className="text-xs text-slate-500">{drive.status}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-4 text-sm text-slate-600">No placement drives are listed for this company.</p>
+            )}
+          </section>
+
+          <p className="text-xs leading-5 text-slate-500 lg:col-span-2">
+            The API associates drives with a company, not with an individual recruiter, and does not provide recruiter-specific applicant or selection statistics.
+          </p>
+        </div>
+      ) : null}
+
       {confirmDeactivate ? (
         <ConfirmDialog
           title="Deactivate this recruiter?"
@@ -267,6 +346,15 @@ function RecruiterEditor({ recruiter }) {
         />
       ) : null}
     </>
+  )
+}
+
+function DetailRow({ label, value }) {
+  return (
+    <div>
+      <dt className="text-xs text-slate-500">{label}</dt>
+      <dd className="mt-1 break-words font-medium text-slate-800">{value}</dd>
+    </div>
   )
 }
 

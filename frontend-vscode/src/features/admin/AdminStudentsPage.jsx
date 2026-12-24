@@ -158,6 +158,9 @@ export function AdminStudentsPage() {
               <thead className="bg-slate-50">
                 <tr className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                   <th className="px-5 py-3.5">Student</th>
+                  <th className="px-5 py-3.5">USN</th>
+                  <th className="px-5 py-3.5">Email</th>
+                  <th className="px-5 py-3.5">Phone</th>
                   <th className="px-5 py-3.5">Branch</th>
                   <th className="px-5 py-3.5">CGPA</th>
                   <th className="px-5 py-3.5">Backlogs</th>
@@ -170,8 +173,10 @@ export function AdminStudentsPage() {
                   <tr key={student.userId} className="text-sm">
                     <td className="px-5 py-4">
                       <p className="font-semibold text-slate-900">{student.fullName}</p>
-                      <p className="mt-1 text-xs text-slate-500">{student.usn} · {student.email}</p>
                     </td>
+                    <td className="px-5 py-4 text-slate-700">{student.usn}</td>
+                    <td className="px-5 py-4 text-slate-600">{student.email}</td>
+                    <td className="px-5 py-4 text-slate-600">{student.phone || '—'}</td>
                     <td className="px-5 py-4 text-slate-700">{student.branch}</td>
                     <td className="px-5 py-4 font-medium text-slate-700">{student.cgpa}</td>
                     <td className="px-5 py-4 text-slate-700">{student.backlogs}</td>

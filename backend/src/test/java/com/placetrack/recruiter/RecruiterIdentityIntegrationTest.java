@@ -1,6 +1,6 @@
 package com.placetrack.recruiter;
 
-import org.flywaydb.core.Flyway;
+import com.placetrack.common.TestDatabase;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,19 +27,6 @@ class RecruiterIdentityIntegrationTest {
 
     private static final String TEST_SECRET =
             "phase6-test-secret-that-is-at-least-32-bytes-long";
-    private static final String DB_URL = envOrDefault(
-            "TEST_DB_URL",
-            "jdbc:postgresql://localhost:5432/placetrack_test"
-    );
-    private static final String DB_USERNAME = envOrDefault(
-            "TEST_DB_USERNAME",
-            envOrDefault("DB_USERNAME", "postgres")
-    );
-    private static final String DB_PASSWORD = envOrDefault(
-            "TEST_DB_PASSWORD",
-            envOrDefault("DB_PASSWORD", "")
-    );
-
     @Autowired
     private MockMvc mockMvc;
 
@@ -51,20 +38,11 @@ class RecruiterIdentityIntegrationTest {
 
     @DynamicPropertySource
     static void databaseProperties(DynamicPropertyRegistry registry) {
-        validateTestDatabaseUrl(DB_URL);
-        Flyway.configure()
-                .dataSource(DB_URL, DB_USERNAME, DB_PASSWORD)
-                .cleanDisabled(false)
-                .load()
-                .clean();
-        Flyway.configure()
-                .dataSource(DB_URL, DB_USERNAME, DB_PASSWORD)
-                .load()
-                .migrate();
+        TestDatabase.cleanAndMigrate();
 
-        registry.add("spring.datasource.url", () -> DB_URL);
-        registry.add("spring.datasource.username", () -> DB_USERNAME);
-        registry.add("spring.datasource.password", () -> DB_PASSWORD);
+        registry.add("spring.datasource.url", TestDatabase::url);
+        registry.add("spring.datasource.username", TestDatabase::username);
+        registry.add("spring.datasource.password", TestDatabase::password);
         registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
         registry.add("jwt.secret", () -> TEST_SECRET);
         registry.add("jwt.expiration-ms", () -> "3600000");
@@ -77,16 +55,6 @@ class RecruiterIdentityIntegrationTest {
                 () -> "phase6.seed.recruiter@example.test");
         registry.add("bootstrap.seed.recruiter.password",
                 () -> "seed-recruiter-password");
-    }
-
-    private static void validateTestDatabaseUrl(String databaseUrl) {
-        if (databaseUrl == null ||
-                !databaseUrl.matches(
-                        "^jdbc:postgresql://[^/]+/placetrack_test(?:\\?.*)?$")) {
-            throw new IllegalStateException(
-                    "Unsafe test database URL. Only placetrack_test is allowed."
-            );
-        }
     }
 
     @Test
@@ -786,8 +754,4 @@ class RecruiterIdentityIntegrationTest {
         return json.get("id").longValue();
     }
 
-    private static String envOrDefault(String name, String defaultValue) {
-        String value = System.getenv(name);
-        return value == null || value.isBlank() ? defaultValue : value;
-    }
 }

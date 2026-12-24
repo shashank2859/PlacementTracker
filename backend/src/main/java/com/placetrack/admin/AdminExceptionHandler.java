@@ -1,5 +1,8 @@
 package com.placetrack.admin;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -11,6 +14,9 @@ import java.util.Map;
 
 @RestControllerAdvice
 public class AdminExceptionHandler {
+
+    private static final Logger log =
+            LoggerFactory.getLogger(AdminExceptionHandler.class);
 
     @ExceptionHandler(AdminExceptions.NotFoundException.class)
     ResponseEntity<Map<String, String>> notFound(
@@ -38,6 +44,15 @@ public class AdminExceptionHandler {
             DataIntegrityViolationException exception
     ) {
         return error(HttpStatus.CONFLICT, "Record conflicts with existing data");
+    }
+
+    @ExceptionHandler(DataAccessException.class)
+    ResponseEntity<Map<String, String>> dataAccess(DataAccessException exception) {
+        log.error("Admin data access failed", exception);
+        return error(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "Unable to process the administration request"
+        );
     }
 
     private ResponseEntity<Map<String, String>> error(

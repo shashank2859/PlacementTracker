@@ -2,7 +2,9 @@ package com.placetrack.admin;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.flywaydb.core.Flyway;
+import com.placetrack.common.TestDatabase;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -14,6 +16,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.time.Instant;
+import java.nio.charset.StandardCharsets;
+import java.util.Date;
+import java.util.HashSet;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -33,18 +38,6 @@ class AdminModuleIntegrationTest {
 
     private static final String TEST_SECRET =
             "phase4-test-secret-that-is-at-least-32-bytes-long";
-    private static final String DB_URL = envOrDefault(
-            "TEST_DB_URL",
-            "jdbc:postgresql://localhost:5432/placetrack_test"
-    );
-    private static final String DB_USERNAME = envOrDefault(
-            "TEST_DB_USERNAME",
-            envOrDefault("DB_USERNAME", "postgres")
-    );
-    private static final String DB_PASSWORD = envOrDefault(
-            "TEST_DB_PASSWORD",
-            envOrDefault("DB_PASSWORD", "")
-    );
 
     @Autowired
     private MockMvc mockMvc;
@@ -57,19 +50,11 @@ class AdminModuleIntegrationTest {
 
     @DynamicPropertySource
     static void databaseProperties(DynamicPropertyRegistry registry) {
-        Flyway.configure()
-                .dataSource(DB_URL, DB_USERNAME, DB_PASSWORD)
-                .cleanDisabled(false)
-                .load()
-                .clean();
-        Flyway.configure()
-                .dataSource(DB_URL, DB_USERNAME, DB_PASSWORD)
-                .load()
-                .migrate();
+        TestDatabase.cleanAndMigrate();
 
-        registry.add("spring.datasource.url", () -> DB_URL);
-        registry.add("spring.datasource.username", () -> DB_USERNAME);
-        registry.add("spring.datasource.password", () -> DB_PASSWORD);
+        registry.add("spring.datasource.url", TestDatabase::url);
+        registry.add("spring.datasource.username", TestDatabase::username);
+        registry.add("spring.datasource.password", TestDatabase::password);
         registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
         registry.add("jwt.secret", () -> TEST_SECRET);
         registry.add("jwt.expiration-ms", () -> "3600000");
@@ -220,8 +205,80 @@ class AdminModuleIntegrationTest {
                         + "WHERE usn = ?",
                 "PH4TWO"
         );
+        jdbcTemplate.update(
+                "UPDATE student_profiles SET branch = 'ECE' WHERE usn = ?",
+                "PH4TWO"
+        );
 
-        mockMvc.perform(get("/api/v1/admin/students")
+        Set<String> allUsns = studentUsns(mockMvc.perform(
+                        get("/api/v1/admin/students")
+                                .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn());
+        assertTrue(allUsns.containsAll(Set.of("PH4ONE", "PH4TWO")));
+
+        Set<String> nameMatches = studentUsns(mockMvc.perform(
+                        get("/api/v1/admin/students")
+                                .header("Authorization", "Bearer " + token)
+                                .param("name", "aLpHa"))
+                .andExpect(status().isOk())
+                .andReturn());
+        assertTrue(nameMatches.contains("PH4ONE"));
+        assertFalse(nameMatches.contains("PH4TWO"));
+
+        Set<String> percentLiteralMatches = studentUsns(mockMvc.perform(
+                        get("/api/v1/admin/students")
+                                .header("Authorization", "Bearer " + token)
+                                .param("name", "Alpha%"))
+                .andExpect(status().isOk())
+                .andReturn());
+        assertTrue(percentLiteralMatches.isEmpty());
+
+        Set<String> underscoreLiteralMatches = studentUsns(mockMvc.perform(
+                        get("/api/v1/admin/students")
+                                .header("Authorization", "Bearer " + token)
+                                .param("name", "Al_ha"))
+                .andExpect(status().isOk())
+                .andReturn());
+        assertTrue(underscoreLiteralMatches.isEmpty());
+
+        Set<String> usnMatches = studentUsns(mockMvc.perform(
+                        get("/api/v1/admin/students")
+                                .header("Authorization", "Bearer " + token)
+                                .param("usn", "PH4TWO"))
+                .andExpect(status().isOk())
+                .andReturn());
+        assertTrue(usnMatches.contains("PH4TWO"));
+        assertFalse(usnMatches.contains("PH4ONE"));
+
+        Set<String> branchMatches = studentUsns(mockMvc.perform(
+                        get("/api/v1/admin/students")
+                                .header("Authorization", "Bearer " + token)
+                                .param("branch", "ECE"))
+                .andExpect(status().isOk())
+                .andReturn());
+        assertTrue(branchMatches.contains("PH4TWO"));
+        assertFalse(branchMatches.contains("PH4ONE"));
+
+        Set<String> minimumCgpaMatches = studentUsns(mockMvc.perform(
+                        get("/api/v1/admin/students")
+                                .header("Authorization", "Bearer " + token)
+                                .param("minCgpa", "8.00"))
+                .andExpect(status().isOk())
+                .andReturn());
+        assertTrue(minimumCgpaMatches.contains("PH4ONE"));
+        assertFalse(minimumCgpaMatches.contains("PH4TWO"));
+
+        Set<String> maximumCgpaMatches = studentUsns(mockMvc.perform(
+                        get("/api/v1/admin/students")
+                                .header("Authorization", "Bearer " + token)
+                                .param("maxCgpa", "6.00"))
+                .andExpect(status().isOk())
+                .andReturn());
+        assertTrue(maximumCgpaMatches.contains("PH4TWO"));
+        assertFalse(maximumCgpaMatches.contains("PH4ONE"));
+
+        MvcResult combinedFilters = mockMvc.perform(get("/api/v1/admin/students")
                         .header("Authorization", "Bearer " + token)
                         .param("name", "Alpha")
                         .param("branch", "CSE")
@@ -230,7 +287,17 @@ class AdminModuleIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].usn").value("PH4ONE"))
                 .andExpect(jsonPath("$[0].cgpa").value(8.5))
-                .andExpect(jsonPath("$[0].passwordHash").doesNotExist());
+                .andExpect(jsonPath("$[0].passwordHash").doesNotExist())
+                .andReturn();
+        assertEquals(Set.of("PH4ONE"), studentUsns(combinedFilters));
+
+        Set<String> noMatches = studentUsns(mockMvc.perform(
+                        get("/api/v1/admin/students")
+                                .header("Authorization", "Bearer " + token)
+                                .param("name", "Nobody With This Name"))
+                .andExpect(status().isOk())
+                .andReturn());
+        assertTrue(noMatches.isEmpty());
 
         mockMvc.perform(get("/api/v1/admin/students")
                         .header("Authorization", "Bearer " + token)
@@ -238,6 +305,48 @@ class AdminModuleIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].fullName").value("Beta Student"))
                 .andExpect(jsonPath("$[0].backlogs").value(3));
+    }
+
+    @Test
+    void databaseQueryFailureReturnsServerError() throws Exception {
+        String token = adminToken();
+        jdbcTemplate.execute(
+                "ALTER TABLE student_profiles "
+                        + "RENAME COLUMN full_name TO full_name_test_hidden"
+        );
+        try {
+            mockMvc.perform(get("/api/v1/admin/students")
+                            .header("Authorization", "Bearer " + token))
+                    .andExpect(status().isInternalServerError())
+                    .andExpect(jsonPath("$.error").value("Internal Server Error"));
+        } finally {
+            jdbcTemplate.execute(
+                    "ALTER TABLE student_profiles "
+                            + "RENAME COLUMN full_name_test_hidden TO full_name"
+            );
+        }
+    }
+
+    @Test
+    void servletErrorDispatchReturnsServerErrorWithoutAuthenticationRedirect()
+            throws Exception {
+        mockMvc.perform(get("/error")
+                        .with(request -> {
+                            request.setDispatcherType(
+                                    jakarta.servlet.DispatcherType.ERROR
+                            );
+                            return request;
+                        })
+                        .requestAttr(
+                                jakarta.servlet.RequestDispatcher.ERROR_STATUS_CODE,
+                                500
+                        )
+                        .requestAttr(
+                                jakarta.servlet.RequestDispatcher.ERROR_REQUEST_URI,
+                                "/api/v1/admin/students"
+                        ))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.status").value(500));
     }
 
     @Test
@@ -331,6 +440,90 @@ class AdminModuleIntegrationTest {
         mockMvc.perform(get("/api/v1/admin/dashboard")
                         .header("Authorization", "Bearer " + studentToken))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void sameAdminTokenCanAccessDashboardStudentListAndDetails() throws Exception {
+        String adminToken = adminToken();
+        String studentEmail = "phase4.auth-flow@example.test";
+        registerStudent(studentEmail, "PH4AUTHFLOW", "Auth Flow Student");
+        Long studentId = jdbcTemplate.queryForObject(
+                "SELECT id FROM users WHERE email = ?",
+                Long.class,
+                studentEmail
+        );
+
+        mockMvc.perform(get("/api/v1/auth/me")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("ADMIN"));
+
+        mockMvc.perform(get("/api/v1/admin/dashboard")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/admin/students")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/admin/students/" + studentId)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fullName").value("Auth Flow Student"))
+                .andExpect(jsonPath("$.usn").value("PH4AUTHFLOW"));
+
+        String studentToken = loginToken(studentEmail, "correct-password");
+        assertAdminEndpointsRejectWithForbidden(studentToken);
+
+        long companyId = createCompany(adminToken, "Auth Flow Recruiter Company");
+        mockMvc.perform(post("/api/v1/admin/recruiters")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "phase4.auth-flow-recruiter@example.test",
+                                  "password": "recruiter-password",
+                                  "companyId": %d
+                                }
+                                """.formatted(companyId)))
+                .andExpect(status().isCreated());
+
+        String recruiterToken = loginToken(
+                "phase4.auth-flow-recruiter@example.test",
+                "recruiter-password"
+        );
+        assertAdminEndpointsRejectWithForbidden(recruiterToken);
+
+        String missingUserToken = Jwts.builder()
+                .subject("deleted-user@example.test")
+                .issuedAt(Date.from(Instant.now().minusSeconds(1)))
+                .expiration(Date.from(Instant.now().plusSeconds(60)))
+                .signWith(Keys.hmacShaKeyFor(
+                        TEST_SECRET.getBytes(StandardCharsets.UTF_8)
+                ))
+                .compact();
+        mockMvc.perform(get("/api/v1/admin/students")
+                        .header("Authorization", "Bearer " + missingUserToken))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/v1/admin/students")
+                        .header("Authorization", "Bearer invalid-token"))
+                .andExpect(status().isUnauthorized());
+
+        String expiredToken = Jwts.builder()
+                .subject("expired@example.test")
+                .issuedAt(Date.from(Instant.now().minusSeconds(60)))
+                .expiration(Date.from(Instant.now().minusSeconds(1)))
+                .signWith(Keys.hmacShaKeyFor(
+                        TEST_SECRET.getBytes(StandardCharsets.UTF_8)
+                ))
+                .compact();
+        mockMvc.perform(get("/api/v1/admin/students")
+                        .header("Authorization", "Bearer " + expiredToken))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/v1/admin/students"))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -550,19 +743,37 @@ class AdminModuleIntegrationTest {
     }
 
     private String adminToken() throws Exception {
+        return loginToken(
+                "phase4.seed.admin@example.test",
+                "seed-admin-password"
+        );
+    }
+
+    private String loginToken(String email, String password) throws Exception {
         MvcResult login = mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(APPLICATION_JSON)
                         .content("""
                                 {
-                                  "email": "phase4.seed.admin@example.test",
-                                  "password": "seed-admin-password"
+                                  "email": "%s",
+                                  "password": "%s"
                                 }
-                                """))
+                                """.formatted(email, password)))
                 .andExpect(status().isOk())
                 .andReturn();
         return objectMapper.readTree(
                 login.getResponse().getContentAsString()
         ).get("token").asText();
+    }
+
+    private void assertAdminEndpointsRejectWithForbidden(String token)
+            throws Exception {
+        mockMvc.perform(get("/api/v1/admin/dashboard")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/v1/admin/students")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isForbidden());
     }
 
     private long createCompany(String token, String name) throws Exception {
@@ -678,8 +889,13 @@ class AdminModuleIntegrationTest {
         ).get("id").longValue();
     }
 
-    private static String envOrDefault(String name, String defaultValue) {
-        String value = System.getenv(name);
-        return value == null || value.isBlank() ? defaultValue : value;
+    private Set<String> studentUsns(MvcResult result) throws Exception {
+        JsonNode students = objectMapper.readTree(
+                result.getResponse().getContentAsString()
+        );
+        Set<String> usns = new HashSet<>();
+        students.forEach(student -> usns.add(student.get("usn").asText()));
+        return usns;
     }
+
 }

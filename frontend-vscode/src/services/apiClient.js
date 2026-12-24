@@ -1,6 +1,9 @@
 import axios from 'axios'
 import { getAuthToken } from '../utils/storage.js'
-import { parseApiError } from './apiError.js'
+import {
+  isCurrentSessionAuthenticationFailure,
+  parseApiError,
+} from './apiError.js'
 
 const apiClient = axios.create({
   baseURL:
@@ -24,6 +27,7 @@ apiClient.interceptors.request.use((config) => {
   const token = authTokenProvider()
 
   if (token) {
+    config.sessionToken = token
     config.headers.Authorization = `Bearer ${token}`
   }
 
@@ -35,7 +39,7 @@ apiClient.interceptors.response.use(
   (error) => {
     const apiError = parseApiError(error)
 
-    if (apiError.status === 401) {
+    if (isCurrentSessionAuthenticationFailure(error, authTokenProvider())) {
       unauthorizedHandler?.()
     }
 

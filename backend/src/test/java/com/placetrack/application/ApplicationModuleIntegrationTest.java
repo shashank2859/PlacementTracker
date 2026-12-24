@@ -2,7 +2,7 @@ package com.placetrack.application;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.flywaydb.core.Flyway;
+import com.placetrack.common.TestDatabase;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -40,19 +40,6 @@ class ApplicationModuleIntegrationTest {
 
     private static final String TEST_SECRET =
             "phase5-test-secret-that-is-at-least-32-bytes-long";
-    private static final String DB_URL = envOrDefault(
-            "TEST_DB_URL",
-            "jdbc:postgresql://localhost:5432/placetrack_test"
-    );
-    private static final String DB_USERNAME = envOrDefault(
-            "TEST_DB_USERNAME",
-            envOrDefault("DB_USERNAME", "postgres")
-    );
-    private static final String DB_PASSWORD = envOrDefault(
-            "TEST_DB_PASSWORD",
-            envOrDefault("DB_PASSWORD", "")
-    );
-
     @Autowired
     private MockMvc mockMvc;
 
@@ -64,19 +51,11 @@ class ApplicationModuleIntegrationTest {
 
     @DynamicPropertySource
     static void databaseProperties(DynamicPropertyRegistry registry) {
-        Flyway.configure()
-                .dataSource(DB_URL, DB_USERNAME, DB_PASSWORD)
-                .cleanDisabled(false)
-                .load()
-                .clean();
-        Flyway.configure()
-                .dataSource(DB_URL, DB_USERNAME, DB_PASSWORD)
-                .load()
-                .migrate();
+        TestDatabase.cleanAndMigrate();
 
-        registry.add("spring.datasource.url", () -> DB_URL);
-        registry.add("spring.datasource.username", () -> DB_USERNAME);
-        registry.add("spring.datasource.password", () -> DB_PASSWORD);
+        registry.add("spring.datasource.url", TestDatabase::url);
+        registry.add("spring.datasource.username", TestDatabase::username);
+        registry.add("spring.datasource.password", TestDatabase::password);
         registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
         registry.add("jwt.secret", () -> TEST_SECRET);
         registry.add("jwt.expiration-ms", () -> "3600000");
@@ -828,8 +807,4 @@ class ApplicationModuleIntegrationTest {
         ).get(field).longValue();
     }
 
-    private static String envOrDefault(String name, String defaultValue) {
-        String value = System.getenv(name);
-        return value == null || value.isBlank() ? defaultValue : value;
-    }
 }

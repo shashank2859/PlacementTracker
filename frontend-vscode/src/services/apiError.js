@@ -8,6 +8,19 @@ export class ApiError extends Error {
   }
 }
 
+export function isCurrentSessionAuthenticationFailure(error, currentToken) {
+  const response = error.response
+  const requestToken = error.config?.sessionToken
+
+  return (
+    response?.status === 401 &&
+    Boolean(currentToken) &&
+    requestToken === currentToken &&
+    response.data?.error === 'Unauthorized' &&
+    response.data?.message === 'Authentication required'
+  )
+}
+
 export function parseApiError(error) {
   const response = error.response
   const data = response?.data
