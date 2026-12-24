@@ -6,6 +6,7 @@ import {
   getRoleHomePath,
   USER_ROLES,
 } from '../../../constants/roles.js'
+import { ROUTES } from '../../../constants/routes.js'
 import { LoadingState } from '../../../components/ui/LoadingState.jsx'
 import { register } from '../authApi.js'
 import { AuthError } from '../components/AuthError.jsx'
@@ -51,6 +52,7 @@ export function RegisterPage() {
   }
 
   const updateField = (field) => (event) => {
+    setApiError('')
     setValues((current) => ({ ...current, [field]: event.target.value }))
   }
 
@@ -79,7 +81,9 @@ export function RegisterPage() {
       }
 
       login(authResponse)
-      navigate('/student', { replace: true })
+      navigate(getRoleHomePath(authResponse.user.role) ?? ROUTES.STUDENT, {
+        replace: true,
+      })
     } catch (error) {
       setApiError(error.message)
     } finally {
@@ -94,7 +98,7 @@ export function RegisterPage() {
       footer={
         <>
           Already have an account?{' '}
-          <Link to="/login" className="font-medium text-blue-700 hover:text-blue-800">
+          <Link to={ROUTES.LOGIN} className="font-medium text-blue-700 hover:text-blue-800">
             Sign in
           </Link>
         </>
