@@ -1,0 +1,34 @@
+export class ApiError extends Error {
+  constructor(message, status, code, details) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.code = code
+    this.details = details
+  }
+}
+
+export function parseApiError(error) {
+  const response = error.response
+  const data = response?.data
+
+  if (data && typeof data === 'object') {
+    return new ApiError(
+      data.message || data.error || 'Request failed',
+      response?.status,
+      data.error,
+      data,
+    )
+  }
+
+  if (error.code === 'ECONNABORTED') {
+    return new ApiError('Request timed out', undefined, error.code, error)
+  }
+
+  return new ApiError(
+    error.message || 'Unable to reach the server',
+    response?.status,
+    error.code,
+    error,
+  )
+}
