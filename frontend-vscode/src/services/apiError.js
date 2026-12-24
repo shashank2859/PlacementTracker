@@ -25,6 +25,15 @@ export function parseApiError(error) {
     return new ApiError('Request timed out', undefined, error.code, error)
   }
 
+  if (!response && error.message === 'Network Error') {
+    return new ApiError(
+      'Unable to connect to the server. Check your connection and try again.',
+      undefined,
+      error.code,
+      error,
+    )
+  }
+
   return new ApiError(
     error.message || 'Unable to reach the server',
     response?.status,

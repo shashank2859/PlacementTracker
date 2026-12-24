@@ -1,8 +1,9 @@
 import { LogIn } from 'lucide-react'
 import { useState } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../../app/providers/useAuth.js'
 import { getRoleHomePath } from '../../../constants/roles.js'
+import { ROUTES } from '../../../constants/routes.js'
 import { LoadingState } from '../../../components/ui/LoadingState.jsx'
 import { login } from '../authApi.js'
 import { AuthError } from '../components/AuthError.jsx'
@@ -15,6 +16,7 @@ export function LoginPage() {
   const { isAuthenticated, isLoading, login: setAuthenticatedUser, user } =
     useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const [values, setValues] = useState({ email: '', password: '' })
   const [errors, setErrors] = useState({})
   const [apiError, setApiError] = useState('')
@@ -46,9 +48,14 @@ export function LoginPage() {
         password: values.password,
       })
       setAuthenticatedUser(authResponse)
-      navigate(getRoleHomePath(authResponse.user.role) ?? '/', {
+      navigate(
+        location.state?.from?.pathname ??
+          getRoleHomePath(authResponse.user.role) ??
+          '/',
+        {
         replace: true,
-      })
+        },
+      )
     } catch (error) {
       setApiError(error.message)
     } finally {
@@ -63,7 +70,7 @@ export function LoginPage() {
       footer={
         <>
           New to PlaceTrack?{' '}
-          <Link to="/register" className="font-medium text-blue-700 hover:text-blue-800">
+          <Link to={ROUTES.REGISTER} className="font-medium text-blue-700 hover:text-blue-800">
             Create a student account
           </Link>
         </>
@@ -77,12 +84,13 @@ export function LoginPage() {
               {...accessibilityProps}
               type="email"
               value={values.email}
-              onChange={(event) =>
+              onChange={(event) => {
+                setApiError('')
                 setValues((current) => ({
                   ...current,
                   email: event.target.value,
                 }))
-              }
+              }}
               autoComplete="email"
               className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
             />
@@ -93,12 +101,13 @@ export function LoginPage() {
           id="login-password"
           label="Password"
           value={values.password}
-          onChange={(event) =>
+          onChange={(event) => {
+            setApiError('')
             setValues((current) => ({
               ...current,
               password: event.target.value,
             }))
-          }
+          }}
           error={errors.password}
           autoComplete="current-password"
         />
